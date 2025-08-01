@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="th" x-data="adminApp" x-init="init()" class="bg-black text-white">
+  <head>
+    <meta charset="UTF-8" />
+    <title>📋 Admin Monitor Panel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs" defer></script>
+  </head>
+  <body class="p-6 max-w-5xl mx-auto">
+    <template x-if="!token">
+      <div class="max-w-md mx-auto bg-gray-800 p-6 rounded-xl shadow-lg">
+        <h2 class="text-2xl font-bold mb-5 text-center">🔐 Admin Login</h2>
+        <input
+          type="text"
+          x-model="auth.username"
+          placeholder="Username"
+          class="w-full mb-3 px-4 py-2 rounded bg-gray-100 text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <input
+          type="password"
+          x-model="auth.password"
+          placeholder="Password"
+          class="w-full mb-4 px-4 py-2 rounded bg-gray-100 text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <div class="flex justify-between gap-2">
+          <button
+            class="bg-green-600 hover:bg-green-700 w-1/2 px-4 py-2 rounded font-semibold transition"
+            @click="login"
+          >
+            🔓 Login
+          </button>
+          <button
+            class="bg-blue-600 hover:bg-blue-700 w-1/2 px-4 py-2 rounded font-semibold transition"
+            @click="register"
+          >
+            📝 Register
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <template x-if="token">
+      <div>
+        <div class="flex justify-between items-center mb-6">
+          <h1 class="text-3xl font-bold">🛠 Admin Panel</h1>
+          <button class="bg-red-600 px-4 py-2 rounded" @click="logout">
+            🚪 Logout
+          </button>
+        </div>
+
+        <!-- 🔴 LIVE MODE -->
+        <section class="mb-10 bg-gray-800 p-5 rounded-lg shadow">
+          <h2 class="text-xl font-semibold mb-4">🎥 โหมด Live</h2>
+          <div class="flex flex-wrap gap-4 items-center">
+            <label class="flex items-center text-white">
+              <input
+                type="checkbox"
+                x-model="mode.isLive"
+                @change="updateMode"
+                class="mr-2 scale-125 accent-blue-600"
+              />
+              เปิด Live Mode
+            </label>
+            <input
+              type="text"
+              x-model="mode.youtubeUrl"
+              placeholder="https://youtube.com/watch?v=xxxx"
+              class="flex-1 min-w-[250px] px-4 py-2 rounded bg-gray-100 text-black"
+            />
+            <button
+              class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded text-white font-medium"
+              @click="updateMode"
+            >
+              อัปเดต
+            </button>
+          </div>
+        </section>
+
+        <!-- 🟢 ปุ่มเปิด Modal -->
+        <div class="mb-6 text-right">
+          <button class="bg-green-600 px-4 py-2 rounded" @click="openModal()">
+            ➕ เพิ่มประกาศ
+          </button>
+        </div>
+
+        <!-- 📋 รายการประกาศทั้งหมด -->
+        <section>
+          <h2 class="text-xl font-semibold mb-2">📋 รายการประกาศ</h2>
+          <template x-for="item in announcements" :key="item.id">
+            <div
+              class="bg-gray-700 hover:bg-gray-600 transition rounded-lg p-4 mb-3 flex justify-between items-start shadow"
+              :class="editId === item.id ? 'ring-2 ring-blue-400' : ''"
+            >
+              <div class="space-y-1">
+                <div
+                  class="font-bold text-lg"
+                  x-text="`[${item.zone}] ${item.title_th}`"
+                ></div>
+                <div
+                  class="text-sm text-gray-300"
+                  x-text="item.isActive ? '✅ เปิดใช้งาน' : '❌ ปิดอยู่'"
+                ></div>
+              </div>
+              <div class="flex gap-2 mt-1">
+                <button
+                  class="px-3 py-1 rounded font-semibold text-white"
+                  :class="item.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'"
+                  @click="toggle(item.id, item.isActive)"
+                  x-text="item.isActive ? 'ปิด' : 'เปิด'"
+                ></button>
+                <button
+                  class="bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded font-semibold"
+                  @click="editAnnouncement(item)"
+                >
+                  แก้ไข
+                </button>
+                <button
+                  class="bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded text-sm border border-gray-500"
+                  @click="deleteAnnouncement(item.id)"
+                >
+                  ลบ
+                </button>
+              </div>
+            </div>
+          </template>
+        </section>
+
+        <!-- 🟡 Modal เพิ่ม/แก้ไข -->
+        <div
+          class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50"
+          x-show="showModal"
+          x-transition
+        >
+          <div class="bg-gray-900 p-8 rounded-xl w-full max-w-3xl shadow-2xl">
+            <h2
+              class="text-2xl font-bold mb-6 text-yellow-400"
+              x-text="editId ? '✏️ แก้ไขประกาศ' : '➕ เพิ่มประกาศ'"
+            ></h2>
+            <form
+              @submit.prevent="createAnnouncement"
+              class="grid grid-cols-2 gap-4 text-black"
+            >
+              <select x-model="form.zone" class="col-span-2 p-2 rounded">
+                <option value="main">🟦 Main</option>
+                <option value="footer">🟥 Footer</option>
+                <option value="sidebar">🟨 Sidebar</option>
+              </select>
+              <input
+                type="text"
+                x-model="form.imageUrl"
+                placeholder="รูป (comma-separated)"
+                class="col-span-2 p-2 rounded"
+              />
+              <input
+                type="datetime-local"
+                x-model="form.startAt"
+                class="p-2 rounded"
+              />
+              <input
+                type="datetime-local"
+                x-model="form.endAt"
+                class="p-2 rounded"
+              />
+              <input
+                type="text"
+                placeholder="หัวข้อ (TH)"
+                x-model="form.title_th"
+                class="p-2 rounded"
+              />
+              <input
+                type="text"
+                placeholder="หัวข้อ (EN)"
+                x-model="form.title_en"
+                class="p-2 rounded"
+              />
+              <textarea
+                placeholder="เนื้อหา (TH)"
+                x-model="form.content_th"
+                class="col-span-2 p-2 rounded"
+              ></textarea>
+              <textarea
+                placeholder="เนื้อหา (EN)"
+                x-model="form.content_en"
+                class="col-span-2 p-2 rounded"
+              ></textarea>
+
+              <div class="col-span-2 flex justify-end gap-3 mt-4">
+                <button
+                  type="submit"
+                  class="bg-green-600 hover:bg-green-700 px-5 py-2 rounded text-white font-bold"
+                >
+                  ✅ บันทึก
+                </button>
+                <button
+                  type="button"
+                  class="bg-red-600 hover:bg-red-700 px-5 py-2 rounded text-white font-bold"
+                  @click="closeModal()"
+                >
+                  ❌ ยกเลิก
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <script>
+      const adminApp = {
+        baseUrl: window.location.origin,
+        announcements: [],
+        mode: { isLive: false, youtubeUrl: "" },
+        token: localStorage.getItem("token") || "",
+        auth: { username: "", password: "" },
+        form: {
+          zone: "main",
+          title_th: "",
+          title_en: "",
+          content_th: "",
+          content_en: "",
+          startAt: "",
+          endAt: "",
+          isActive: true,
+          imageUrl: "",
+        },
+        editId: null,
+        showModal: false,
+
+        async init() {
+          if (this.token) {
+            this.fetchAnnouncements();
+            this.fetchMode();
+          }
+        },
+
+        async login() {
+          const res = await fetch(`${this.baseUrl}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(this.auth),
+          });
+
+          const data = await res.json();
+          if (res.ok && data.token) {
+            this.token = data.token;
+            localStorage.setItem("token", this.token);
+            this.init();
+          } else {
+            alert(data.message || "Login failed");
+          }
+        },
+
+        async register() {
+          const res = await fetch(`${this.baseUrl}/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(this.auth),
+          });
+
+          const data = await res.json();
+          if (res.ok && data.token) {
+            this.token = data.token;
+            localStorage.setItem("token", this.token);
+            this.init();
+          } else {
+            alert(data.message || "Register failed");
+          }
+        },
+
+        logout() {
+          this.token = "";
+          localStorage.removeItem("token");
+        },
+
+        async fetchAnnouncements() {
+          const res = await fetch(`${this.baseUrl}/announcements/all`, {
+            headers: { Authorization: `Bearer ${this.token}` },
+          });
+          this.announcements = await res.json();
+        },
+
+        async fetchMode() {
+          const res = await fetch(`${this.baseUrl}/display-mode`);
+          this.mode = await res.json();
+        },
+
+        async toggle(id, current) {
+          const target = this.announcements.find((a) => a.id === id);
+          if (target?.zone === "main" && !current && this.mode.isLive) {
+            alert(
+              "❗ ไม่สามารถเปิดประกาศในโซน main ขณะที่ Live Mode เปิดอยู่ได้"
+            );
+            return;
+          }
+
+          await fetch(`${this.baseUrl}/announcements/${id}/toggle`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.token}`,
+            },
+            body: JSON.stringify({ value: !current }),
+          });
+
+          this.fetchAnnouncements();
+        },
+
+        openModal() {
+          this.resetForm();
+          this.showModal = true;
+        },
+
+        closeModal() {
+          this.showModal = false;
+          this.resetForm();
+        },
+
+        async createAnnouncement() {
+          const method = this.editId ? "PUT" : "POST";
+          const url = this.editId
+            ? `${this.baseUrl}/announcements/${this.editId}`
+            : `${this.baseUrl}/announcements`;
+
+          await fetch(url, {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.token}`,
+            },
+            body: JSON.stringify(this.form),
+          });
+
+          this.closeModal();
+          this.fetchAnnouncements();
+        },
+
+        editAnnouncement(item) {
+          this.editId = item.id;
+          this.form = { ...item };
+          this.showModal = true;
+        },
+
+        resetForm() {
+          this.editId = null;
+          this.form = {
+            zone: "main",
+            title_th: "",
+            title_en: "",
+            content_th: "",
+            content_en: "",
+            imageUrl: "",
+            startAt: "",
+            endAt: "",
+            isActive: true,
+          };
+        },
+
+        async deleteAnnouncement(id) {
+          if (confirm("ยืนยันการลบประกาศนี้?")) {
+            await fetch(`${this.baseUrl}/announcements/${id}`, {
+              method: "DELETE",
+              headers: {
+                Authorization: `Bearer ${this.token}`,
+              },
+            });
+            this.fetchAnnouncements();
+          }
+        },
+
+        async updateMode() {
+          const ytPattern =
+            /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/;
+          if (
+            this.mode.isLive &&
+            (!this.mode.youtubeUrl ||
+              !ytPattern.test(this.mode.youtubeUrl.trim()))
+          ) {
+            alert("⚠️ กรุณาใส่ลิงก์ YouTube ที่ถูกต้อง ก่อนเปิด Live Mode");
+            this.mode.isLive = false;
+            return;
+          }
+
+          await fetch(`${this.baseUrl}/display-mode`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.token}`,
+            },
+            body: JSON.stringify(this.mode),
+          });
+        },
+      };
+    </script>
+  </body>
+</html>
